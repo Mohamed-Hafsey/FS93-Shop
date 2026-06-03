@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Product {
+  id              String    @id @default(cuid())
+  name            String
+  slug            String    @unique
+  category        String
+  model           String
+  storage         String
+  color           String
+  condition       String
+  conditionGrade  String?
+  batteryHealth   Int?
+  price           Int
+  discountPrice   Int?
+  warranty        String
+  description     String
+  specifications  String
+  images          String
+  availability    String
+  isFeatured      Boolean   @default(false)
+  isSecondHand    Boolean   @default(false)
+  repairedParts   String?
+  boxAvailable    Boolean?
+  chargerAvailable Boolean?
+  networkUnlocked Boolean?
+  inspectionNotes String?
+  inquiries       Inquiry[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model RepairRequest {
+  id            String   @id @default(cuid())
+  customerName  String
+  phone         String
+  email         String?
+  iPhoneModel   String
+  issueType     String
+  description   String
+  preferredDate DateTime?
+  imageUrl      String?
+  status        String   @default("New")
+  estimatedCost Int?
+  adminNotes    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Inquiry {
+  id           String   @id @default(cuid())
+  customerName String
+  phone        String
+  email        String?
+  productId    String?
+  product      Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  message      String
+  status       String   @default("New")
+  type         String   @default("Product")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  name      String
+  quote     String
+  rating    Int      @default(5)
+  createdAt DateTime @default(now())
+}
+
+model WebsiteSetting {
+  id             String @id @default(cuid())
+  shopPhone      String
+  whatsappNumber String
+  email          String
+  address        String
+  openingHours   String
+  facebook       String
+  instagram      String
+  tiktok         String
+  heroTitle      String
+  heroSubtitle   String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model RepairService {
+  id            String   @id @default(cuid())
+  name          String
+  slug          String   @unique
+  description   String
+  startingPrice Int
+  estimatedTime String
+  icon          String
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
