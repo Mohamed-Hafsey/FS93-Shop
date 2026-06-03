@@ -1,12 +1,17 @@
 import { cookies } from "next/headers";
 import { createHmac, timingSafeEqual } from "crypto";
 import bcrypt from "bcryptjs";
+import type { AdminUser } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 const COOKIE_NAME = "fs93_admin_session";
 
 function secret() {
-  return process.env.ADMIN_SESSION_SECRET || "dev-only-change-this-secret";
+  const value = process.env.ADMIN_SESSION_SECRET;
+  if (!value) {
+    throw new Error("ADMIN_SESSION_SECRET is required.");
+  }
+  return value;
 }
 
 function sign(value: string) {
@@ -33,7 +38,7 @@ export function clearAdminSession() {
   cookies().delete(COOKIE_NAME);
 }
 
-export async function getAdminUser() {
+export function getAdminSessionId() {
   const session = cookies().get(COOKIE_NAME)?.value;
   if (!session) return null;
 
@@ -47,7 +52,29 @@ export async function getAdminUser() {
     timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
 
   if (!isValid || Number(expiresAt) < Date.now()) return null;
-  return prisma.adminUser.findUnique({ where: { id: adminId } });
+  return adminId;
+}
+
+export async function getAdminUser() {
+  const adminId = getAdminSessionId();
+  if (!adminId) return null;
+
+  try {
+    const admin = await prisma.adminUser.findUnique({ where: { id: adminId } });
+    if (admin) return admin;
+  } catch {
+    const now = new Date(0);
+    return {
+      id: adminId,
+      email: "",
+      name: "Admin",
+      passwordHash: "",
+      createdAt: now,
+      updatedAt: now
+    } satisfies AdminUser;
+  }
+
+  return null;
 }
 
 export async function isAdminAuthenticated() {
@@ -55,7 +82,7 @@ export async function isAdminAuthenticated() {
 }
 
 export async function verifyAdmin(email: string, password: string) {
-  const admin = await prisma.adminUser.findUnique({ where: { email } });
+  const admin = await prisma.adminUser.findUnique({ where: { email } }).catch(() => null);
   if (!admin) return null;
   const valid = await bcrypt.compare(password, admin.passwordHash);
   return valid ? admin : null;

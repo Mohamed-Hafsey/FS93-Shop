@@ -6,21 +6,34 @@ import { ProductGallery } from "@/components/product-gallery";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge, Card, Section } from "@/components/ui";
 import { formatPrice, jsonArray, jsonObject, whatsappUrl } from "@/lib/utils";
+import { fallbackProducts, fallbackSettings } from "@/lib/fallback-data";
 import { prisma } from "@/lib/prisma";
+import { safeQuery } from "@/lib/safe-db";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  const product = await prisma.product.findUnique({ where: { slug: params.id } });
+  const { data: product } = await safeQuery(
+    () => prisma.product.findUnique({ where: { slug: params.id } }),
+    fallbackProducts.find((item) => item.slug === params.id) || null
+  );
   return { title: product ? `${product.name} | FS93` : "Product | FS93", description: product?.description };
 }
 
 export default async function ProductDetailsPage({ params }: { params: { id: string } }) {
-  const product = await prisma.product.findUnique({ where: { slug: params.id } });
+  const productResult = await safeQuery(
+    () => prisma.product.findUnique({ where: { slug: params.id } }),
+    fallbackProducts.find((item) => item.slug === params.id) || null
+  );
+  const product = productResult.data;
   if (!product) notFound();
-  const [settings, related] = await Promise.all([
-    prisma.websiteSetting.findFirst(),
-    prisma.product.findMany({ where: { id: { not: product.id }, model: product.model }, take: 3 })
+  const [settingsResult, relatedResult] = await Promise.all([
+    safeQuery(() => prisma.websiteSetting.findFirst(), fallbackSettings),
+    safeQuery(() => prisma.product.findMany({ where: { id: { not: product.id }, model: product.model }, take: 3 }), fallbackProducts.filter((item) => item.id !== product.id && item.model === product.model).slice(0, 3))
   ]);
-  const whatsapp = settings?.whatsappNumber || "94770000000";
+  const settings = settingsResult.data || fallbackSettings;
+  const related = relatedResult.data.length ? relatedResult.data : fallbackProducts.filter((item) => item.id !== product.id).slice(0, 3);
+  const whatsapp = settings.whatsappNumber;
   const specs = jsonObject(product.specifications);
   const images = jsonArray(product.images);
 

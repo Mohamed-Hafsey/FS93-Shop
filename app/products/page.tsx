@@ -3,12 +3,16 @@ import { EmptyState } from "@/components/empty-state";
 import { ProductCard } from "@/components/product-card";
 import { ProductFilters } from "@/components/product-filters";
 import { Section } from "@/components/ui";
+import { fallbackProducts, fallbackSettings } from "@/lib/fallback-data";
 import { prisma } from "@/lib/prisma";
+import { safeQuery } from "@/lib/safe-db";
 
 export const metadata: Metadata = {
   title: "Products | FS93",
   description: "Buy brand-new and second-hand iPhones from FS93 with accessories, warranty details, and WhatsApp inquiry."
 };
+
+export const dynamic = "force-dynamic";
 
 function listOptions(values: string[]) {
   return Array.from(new Set(values.filter(Boolean))).sort();
@@ -21,9 +25,13 @@ function numericFilter(value?: string) {
 }
 
 export default async function ProductsPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
-  const all = await prisma.product.findMany({ orderBy: { createdAt: "desc" } });
-  const settings = await prisma.websiteSetting.findFirst();
-  const whatsapp = settings?.whatsappNumber || "94770000000";
+  const [productsResult, settingsResult] = await Promise.all([
+    safeQuery(() => prisma.product.findMany({ orderBy: { createdAt: "desc" } }), fallbackProducts),
+    safeQuery(() => prisma.websiteSetting.findFirst(), fallbackSettings)
+  ]);
+  const all = productsResult.data.length ? productsResult.data : fallbackProducts;
+  const settings = settingsResult.data || fallbackSettings;
+  const whatsapp = settings.whatsappNumber;
   const minPrice = numericFilter(searchParams.minPrice);
   const maxPrice = numericFilter(searchParams.maxPrice);
   const minBatteryHealth = numericFilter(searchParams.batteryHealth);

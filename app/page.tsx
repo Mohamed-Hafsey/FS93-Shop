@@ -6,18 +6,27 @@ import { ProductCard } from "@/components/product-card";
 import { RepairServiceCard } from "@/components/repair-service-card";
 import { TestimonialCard } from "@/components/testimonial-card";
 import { Badge, Card, Section } from "@/components/ui";
+import { fallbackProducts, fallbackRepairServices, fallbackSettings, fallbackTestimonials } from "@/lib/fallback-data";
 import { prisma } from "@/lib/prisma";
+import { safeQuery } from "@/lib/safe-db";
 import { whatsappUrl } from "@/lib/utils";
 
+export const dynamic = "force-dynamic";
+
 export default async function HomePage() {
-  const [settings, featured, secondHand, services, testimonials] = await Promise.all([
-    prisma.websiteSetting.findFirst(),
-    prisma.product.findMany({ where: { isFeatured: true }, take: 4, orderBy: { createdAt: "desc" } }),
-    prisma.product.findMany({ where: { isSecondHand: true, availability: "Available" }, take: 4, orderBy: { price: "asc" } }),
-    prisma.repairService.findMany({ where: { active: true }, take: 3 }),
-    prisma.testimonial.findMany({ take: 3, orderBy: { createdAt: "desc" } })
+  const [settingsResult, featuredResult, secondHandResult, servicesResult, testimonialsResult] = await Promise.all([
+    safeQuery(() => prisma.websiteSetting.findFirst(), fallbackSettings),
+    safeQuery(() => prisma.product.findMany({ where: { isFeatured: true }, take: 4, orderBy: { createdAt: "desc" } }), fallbackProducts.filter((product) => product.isFeatured).slice(0, 4)),
+    safeQuery(() => prisma.product.findMany({ where: { isSecondHand: true, availability: "Available" }, take: 4, orderBy: { price: "asc" } }), fallbackProducts.filter((product) => product.isSecondHand && product.availability === "Available").slice(0, 4)),
+    safeQuery(() => prisma.repairService.findMany({ where: { active: true }, take: 3 }), fallbackRepairServices.slice(0, 3)),
+    safeQuery(() => prisma.testimonial.findMany({ take: 3, orderBy: { createdAt: "desc" } }), fallbackTestimonials.slice(0, 3))
   ]);
-  const whatsapp = settings?.whatsappNumber || "94770000000";
+  const settings = settingsResult.data || fallbackSettings;
+  const featured = featuredResult.data.length ? featuredResult.data : fallbackProducts.filter((product) => product.isFeatured).slice(0, 4);
+  const secondHand = secondHandResult.data.length ? secondHandResult.data : fallbackProducts.filter((product) => product.isSecondHand).slice(0, 4);
+  const services = servicesResult.data.length ? servicesResult.data : fallbackRepairServices.slice(0, 3);
+  const testimonials = testimonialsResult.data.length ? testimonialsResult.data : fallbackTestimonials.slice(0, 3);
+  const whatsapp = settings.whatsappNumber;
 
   const whyChoose: { Icon: LucideIcon; title: string; copy: string }[] = [
     { Icon: ShieldCheck, title: "Transparent checks", copy: "Second-hand phones include condition, battery health, and inspection notes." },

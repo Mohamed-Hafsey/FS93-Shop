@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Facebook, Instagram, MapPin, MessageCircle, Music2, Phone } from "lucide-react";
 import { InquiryForm } from "@/components/inquiry-form";
 import { Card, Section } from "@/components/ui";
+import { fallbackSettings } from "@/lib/fallback-data";
 import { prisma } from "@/lib/prisma";
+import { safeQuery } from "@/lib/safe-db";
 import { whatsappUrl } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -10,9 +12,12 @@ export const metadata: Metadata = {
   description: "Contact FS93 for iPhones, second-hand deals, accessories, and repair bookings."
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function ContactPage() {
-  const settings = await prisma.websiteSetting.findFirst();
-  const whatsapp = settings?.whatsappNumber || "94770000000";
+  const settingsResult = await safeQuery(() => prisma.websiteSetting.findFirst(), fallbackSettings);
+  const settings = settingsResult.data || fallbackSettings;
+  const whatsapp = settings.whatsappNumber;
 
   return (
     <main>

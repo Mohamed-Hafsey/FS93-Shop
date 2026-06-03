@@ -4,7 +4,9 @@ import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { Card, Section } from "@/components/ui";
 import { StatusBadge } from "@/components/status-badge";
+import { fallbackProducts, fallbackSettings } from "@/lib/fallback-data";
 import { prisma } from "@/lib/prisma";
+import { safeQuery } from "@/lib/safe-db";
 import { formatPrice, jsonArray, whatsappUrl } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -12,12 +14,16 @@ export const metadata: Metadata = {
   description: "Find quality checked used iPhones with warranty from FS93."
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function SecondHandPage() {
-  const [settings, products] = await Promise.all([
-    prisma.websiteSetting.findFirst(),
-    prisma.product.findMany({ where: { isSecondHand: true }, orderBy: { price: "asc" } })
+  const [settingsResult, productsResult] = await Promise.all([
+    safeQuery(() => prisma.websiteSetting.findFirst(), fallbackSettings),
+    safeQuery(() => prisma.product.findMany({ where: { isSecondHand: true }, orderBy: { price: "asc" } }), fallbackProducts.filter((product) => product.isSecondHand))
   ]);
-  const whatsapp = settings?.whatsappNumber || "94770000000";
+  const settings = settingsResult.data || fallbackSettings;
+  const products = productsResult.data.length ? productsResult.data : fallbackProducts.filter((product) => product.isSecondHand);
+  const whatsapp = settings.whatsappNumber;
 
   return (
     <main>

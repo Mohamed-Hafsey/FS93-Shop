@@ -3,7 +3,9 @@ import { MessageCircle } from "lucide-react";
 import { RepairBookingForm } from "@/components/repair-booking-form";
 import { RepairServiceCard } from "@/components/repair-service-card";
 import { Card, Section } from "@/components/ui";
+import { fallbackRepairServices, fallbackSettings } from "@/lib/fallback-data";
 import { prisma } from "@/lib/prisma";
+import { safeQuery } from "@/lib/safe-db";
 import { whatsappUrl } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -11,12 +13,16 @@ export const metadata: Metadata = {
   description: "Book trusted iPhone repair services at FS93."
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function RepairsPage() {
-  const [settings, services] = await Promise.all([
-    prisma.websiteSetting.findFirst(),
-    prisma.repairService.findMany({ where: { active: true }, orderBy: { startingPrice: "asc" } })
+  const [settingsResult, servicesResult] = await Promise.all([
+    safeQuery(() => prisma.websiteSetting.findFirst(), fallbackSettings),
+    safeQuery(() => prisma.repairService.findMany({ where: { active: true }, orderBy: { startingPrice: "asc" } }), fallbackRepairServices)
   ]);
-  const whatsapp = settings?.whatsappNumber || "94770000000";
+  const settings = settingsResult.data || fallbackSettings;
+  const services = servicesResult.data.length ? servicesResult.data : fallbackRepairServices;
+  const whatsapp = settings.whatsappNumber;
 
   return (
     <main>
