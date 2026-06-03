@@ -10,7 +10,19 @@ export async function PATCH(request: Request) {
   const settings = await prisma.websiteSetting.upsert({
     where: { id: "main" },
     update: parsed.data,
-    create: { id: "main", ...parsed.data }
+    create: {
+  id: "main",
+  email: parsed.data.email,
+  shopPhone: parsed.data.shopPhone,
+  whatsappNumber: parsed.data.whatsappNumber,
+  address: parsed.data.address,
+  openingHours: parsed.data.openingHours,
+  heroTitle: parsed.data.heroTitle,
+  heroSubtitle: parsed.data.heroSubtitle,
+  facebook: parsed.data.facebook ?? "",
+  instagram: parsed.data.instagram ?? "",
+  tiktok: parsed.data.tiktok ?? ""
+}
   });
   return NextResponse.json({ settings });
 }
